@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -30,9 +31,13 @@ def _load_metrics(base_dir: Path) -> dict[str, Any]:
 
 
 def _decide(metrics: dict[str, Any]) -> dict[str, Any]:
-    price = int(metrics.get("price") or os.getenv("PRICE_YEN", "1000000"))
-    cpa = float(metrics.get("cpa", 0))
-
+    hold = {"go": False, "reason": "計測根拠不足で保留", "metrics": {"price": None, "cpa": None}}
+    if not isinstance(metrics, dict) or metrics.get("source") != "measured":
+        return hold
+    price, cpa = metrics.get("price"), metrics.get("cpa")
+    if not all(type(x) in (int, float) and 0 <= x <= 2**53 and
+               math.isfinite(x) for x in (price, cpa)) or price == 0:
+        return hold
     if cpa <= price * 0.30:
         go = True
         reason = "CPAが目標レンジ内のためGO。"
